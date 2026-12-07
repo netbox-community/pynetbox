@@ -239,7 +239,7 @@ device = nb.dcim.devices.get(1)
 asn = nb.ipam.asns.get(device.custom_fields['asn']['id'])
 ```
 
-When saving, an object custom field can be set to an id, a record, or a list of either. Only the custom fields that changed are sent, and JSON custom fields are sent unchanged:
+When saving, an object custom field can be set to an id, a record, or a list of either. Only the custom fields that changed are sent. Dict values are reduced to an id only for fields NetBox returned as objects, so JSON custom fields are sent unchanged whatever keys they hold. If an object custom field was empty, pynetbox can't tell it apart from a JSON field, so set it to an id or a record rather than a dict:
 
 ```python
 device.custom_fields['asn'] = nb.ipam.asns.get(asn=65510)

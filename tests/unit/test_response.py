@@ -46,17 +46,53 @@ class FlattenCustomTest(unittest.TestCase):
         self.assertEqual(flatten_custom(test_dict), test_dict)
 
     def test_flatten_custom_object_values(self):
-        ret = flatten_custom(
-            {
-                "object": {"id": 3, "url": "http://localhost:8000/api/dcim/sites/3/"},
-                "multiobject": [{"id": 3}, {"id": 4}],
+        def site(i):
+            return {
+                "id": i,
+                "url": "http://localhost:8000/api/dcim/sites/{}/".format(i),
+                "display": "site{}".format(i),
             }
-        )
+
+        ret = flatten_custom({"object": site(3), "multiobject": [site(3), site(4)]})
         self.assertEqual(ret, {"object": 3, "multiobject": [3, 4]})
+
+    def test_flatten_custom_uses_init_to_pick_fields(self):
+        """Only fields NetBox returned as object or selection values are
+        flattened; JSON fields of any shape are sent unchanged (#831)."""
+        init = {
+            "object": {"id": 1, "url": "http://localhost:8000/api/dcim/sites/1/", "display": "s1"},
+            "select": {"value": "a", "label": "A"},
+            "json": {"id": 7, "role": "a"},
+            "unset": None,
+        }
+        current = {
+            "object": {"id": 3, "display": "dc1"},
+            "select": {"value": "b", "label": "B"},
+            "json": {"id": 7, "url": "https://wiki/", "display": "x"},
+            "unset": {"value": 2, "label": "b"},
+        }
+        self.assertEqual(
+            flatten_custom(copy.deepcopy(current), init),
+            {
+                "object": 3,
+                "select": "b",
+                "json": {"id": 7, "url": "https://wiki/", "display": "x"},
+                "unset": {"value": 2, "label": "b"},
+            },
+        )
+
+    def test_flatten_custom_record_without_id_is_not_fetched(self):
+        """A Record without an id is serialized, never hydrated over the network."""
+        api = Mock(base_url="http://localhost:8000/api")
+        rec = Record({"url": "http://localhost:8000/api/x/1/", "a": 1}, api, None)
+        with patch.object(Record, "full_details") as full_details:
+            ret = flatten_custom({"object": rec})
+        full_details.assert_not_called()
+        self.assertEqual(ret["object"]["a"], 1)
 
     def test_flatten_custom_json_values_with_id(self):
         """JSON custom field data that happens to have an "id" key is not an
-        object reference and must not be reduced to that id (#436)."""
+        object reference and must not be reduced to that id (#831)."""
         test_dict = {
             "json": {"id": 7, "role": "primary"},
             "json_list": [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}],
@@ -64,7 +100,7 @@ class FlattenCustomTest(unittest.TestCase):
         self.assertEqual(flatten_custom(copy.deepcopy(test_dict)), test_dict)
 
     def test_flatten_custom_record_values(self):
-        """A Record assigned to an object custom field is sent as its id (#436)."""
+        """A Record assigned to an object custom field is sent as its id (#831)."""
         site = Record({"id": 3, "name": "site1"}, None, None)
         other = Record({"id": 4, "name": "site2"}, None, None)
         ret = flatten_custom({"object": site, "multiobject": [site, other]})
@@ -1081,7 +1117,7 @@ class RecordTestCase(unittest.TestCase):
         )
 
     def test_updates_object_and_json_custom_fields(self):
-        """Issue #436: an object custom field accepts a Record, and a changed
+        """Issue #831: an object custom field accepts a Record, and a changed
         JSON custom field containing an "id" key is sent intact."""
         test_obj = Record(
             {
@@ -1111,7 +1147,11 @@ class RecordTestCase(unittest.TestCase):
             {
                 "id": 123,
                 "custom_fields": {
-                    "asn": {"id": 1, "url": "http://localhost:8000/api/ipam/asns/1/"}
+                    "asn": {
+                        "id": 1,
+                        "url": "http://localhost:8000/api/ipam/asns/1/",
+                        "display": "AS65510",
+                    }
                 },
             },
             None,
@@ -1119,6 +1159,38 @@ class RecordTestCase(unittest.TestCase):
         )
         test_obj.custom_fields["asn"] = Record({"id": 1}, None, None)
         self.assertEqual(test_obj.updates(), {})
+
+    def test_updates_json_custom_field_shaped_like_an_object(self):
+        """Issue #831: a JSON custom field set to {"id": N} stays a dict."""
+        test_obj = Record(
+            {"id": 123, "custom_fields": {"json": {"id": 7, "role": "a"}}},
+            None,
+            None,
+        )
+        test_obj.custom_fields["json"] = {"id": 7}
+        self.assertEqual(test_obj.updates(), {"custom_fields": {"json": {"id": 7}}})
+
+    def test_updates_omits_unchanged_object_record_with_other_edits(self):
+        """Re-assigning the same object as a Record isn't re-sent when another
+        custom field changes."""
+        test_obj = Record(
+            {
+                "id": 123,
+                "custom_fields": {
+                    "asn": {
+                        "id": 1,
+                        "url": "http://localhost:8000/api/ipam/asns/1/",
+                        "display": "AS65510",
+                    },
+                    "text": "foo",
+                },
+            },
+            None,
+            None,
+        )
+        test_obj.custom_fields["asn"] = Record({"id": 1}, None, None)
+        test_obj.custom_fields["text"] = "bar"
+        self.assertEqual(test_obj.updates(), {"custom_fields": {"text": "bar"}})
 
     def test_updates_same_selection_value_is_no_change(self):
         test_obj = self._selection_cf_record()
