@@ -85,31 +85,33 @@ def get_return(lookup, return_fields=None):
     return lookup
 
 
-def _flatten_custom_dict_value(val: dict):
+def _flatten_custom_value(val):
     """
-    Flatten a dict custom field value to only the ID, or the "value" for NetBox 4.7+ choice fields
-    """
-    if val.keys() == {"value", "label"}:
-        current_val = val.get("value", val)
-    else:
-        current_val = val.get("id", val)
+    Flatten an object custom field value to only the ID, or the "value" for NetBox 4.7+ choice fields
 
-    return current_val
+    Object values are a Record, a nested object as NetBox returns it (which
+    always carries a url), or a bare {"id": ...}. Any other dict is JSON
+    custom field data and is sent unchanged, even if it has an "id" key.
+    """
+    if isinstance(val, Record):
+        return val.id if hasattr(val, "id") else val.serialize()
+    if not isinstance(val, dict):
+        return val
+    if val.keys() == {"value", "label"}:
+        return val["value"]
+    if "id" in val and ("url" in val or val.keys() == {"id"}):
+        return val["id"]
+    return val
 
 
 def flatten_custom(custom_dict):
     ret = {}
 
     for k, val in custom_dict.items():
-        current_val = val
-
-        if isinstance(val, dict):
-            current_val = _flatten_custom_dict_value(val)
-
         if isinstance(val, list):
-            current_val = [_flatten_custom_dict_value(v) if isinstance(v, dict) else v for v in val]
-
-        ret[k] = current_val
+            ret[k] = [_flatten_custom_value(v) for v in val]
+        else:
+            ret[k] = _flatten_custom_value(val)
     return ret
 
 

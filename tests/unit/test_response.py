@@ -54,6 +54,22 @@ class FlattenCustomTest(unittest.TestCase):
         )
         self.assertEqual(ret, {"object": 3, "multiobject": [3, 4]})
 
+    def test_flatten_custom_json_values_with_id(self):
+        """JSON custom field data that happens to have an "id" key is not an
+        object reference and must not be reduced to that id (#436)."""
+        test_dict = {
+            "json": {"id": 7, "role": "primary"},
+            "json_list": [{"id": 1, "name": "a"}, {"id": 2, "name": "b"}],
+        }
+        self.assertEqual(flatten_custom(copy.deepcopy(test_dict)), test_dict)
+
+    def test_flatten_custom_record_values(self):
+        """A Record assigned to an object custom field is sent as its id (#436)."""
+        site = Record({"id": 3, "name": "site1"}, None, None)
+        other = Record({"id": 4, "name": "site2"}, None, None)
+        ret = flatten_custom({"object": site, "multiobject": [site, other]})
+        self.assertEqual(ret, {"object": 3, "multiobject": [3, 4]})
+
 
 class RecordTestCase(unittest.TestCase):
     def test_attribute_access(self):
@@ -1063,6 +1079,46 @@ class RecordTestCase(unittest.TestCase):
         self.assertEqual(
             test_obj.updates(), {"custom_fields": {"multiselect": ["a", "b", "c"]}}
         )
+
+    def test_updates_object_and_json_custom_fields(self):
+        """Issue #436: an object custom field accepts a Record, and a changed
+        JSON custom field containing an "id" key is sent intact."""
+        test_obj = Record(
+            {
+                "id": 123,
+                "custom_fields": {
+                    "asn": {
+                        "id": 1,
+                        "url": "http://localhost:8000/api/ipam/asns/1/",
+                        "display": "AS65510",
+                        "asn": 65510,
+                    },
+                    "json": {"id": 7, "role": "primary"},
+                },
+            },
+            None,
+            None,
+        )
+        test_obj.custom_fields["asn"] = Record({"id": 2, "asn": 65511}, None, None)
+        test_obj.custom_fields["json"] = {"id": 7, "role": "backup"}
+        self.assertEqual(
+            test_obj.updates(),
+            {"custom_fields": {"asn": 2, "json": {"id": 7, "role": "backup"}}},
+        )
+
+    def test_updates_same_object_custom_field_record_is_no_change(self):
+        test_obj = Record(
+            {
+                "id": 123,
+                "custom_fields": {
+                    "asn": {"id": 1, "url": "http://localhost:8000/api/ipam/asns/1/"}
+                },
+            },
+            None,
+            None,
+        )
+        test_obj.custom_fields["asn"] = Record({"id": 1}, None, None)
+        self.assertEqual(test_obj.updates(), {})
 
     def test_updates_same_selection_value_is_no_change(self):
         test_obj = self._selection_cf_record()
