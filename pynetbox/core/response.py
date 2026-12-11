@@ -85,31 +85,75 @@ def get_return(lookup, return_fields=None):
     return lookup
 
 
-def _flatten_custom_dict_value(val: dict):
+def _record_ref(record, init=False):
+    """Reduce a Record to its id for sending to NetBox.
+
+    Nested mapping objects without an id of their own (e.g. FrontPort.rear_ports
+    items on NetBox 4.5+) are serialized whole instead. The id is read from the
+    instance so a Record without one isn't hydrated over the network.
     """
-    Flatten a dict custom field value to only the ID, or the "value" for NetBox 4.7+ choice fields
+    if "id" in vars(record):
+        return record.id
+    return record.serialize(init=init)
+
+
+def _is_object_ref(val):
+    """True for a nested object as NetBox returns it."""
+    return isinstance(val, dict) and {"id", "url", "display"} <= val.keys()
+
+
+def _is_choice(val):
+    """True for a NetBox 4.7+ selection value."""
+    return isinstance(val, dict) and val.keys() == {"value", "label"}
+
+
+def _custom_field_kind(val):
+    """Infer a custom field's type from the value NetBox returned for it.
+
+    Returns "object", "choice" or None. A list counts when every dict in it
+    matches; a null value or one with no dicts tells us nothing.
     """
-    if val.keys() == {"value", "label"}:
-        current_val = val.get("value", val)
-    else:
-        current_val = val.get("id", val)
+    items = [v for v in (val if isinstance(val, list) else [val]) if isinstance(v, dict)]
+    if not items:
+        return None
+    for kind, check in (("object", _is_object_ref), ("choice", _is_choice)):
+        if all(check(v) for v in items):
+            return kind
+    return None
 
-    return current_val
+
+def _flatten_custom_value(val, kind):
+    if isinstance(val, Record):
+        return _record_ref(val)
+    if kind == "object" and isinstance(val, dict) and "id" in val:
+        return val["id"]
+    if kind == "choice" and isinstance(val, dict) and "value" in val:
+        return val["value"]
+    return val
 
 
-def flatten_custom(custom_dict):
+def flatten_custom(custom_dict, init=None):
+    """Reduce custom field values to what NetBox accepts on write.
+
+    A Record is sent as its id. Dicts are flattened only for fields whose
+    value in ``init`` (the custom fields as NetBox returned them; defaults to
+    ``custom_dict`` itself) shows them to be object or 4.7+ selection fields:
+    object references become their id, selection values their value.
+    A field NetBox returned empty (null, [] or missing) gives no type, so it
+    is inferred from the new value instead. Everything else, JSON custom
+    field data included, is sent unchanged.
+    """
+    if not isinstance(init, dict):
+        init = custom_dict
     ret = {}
 
     for k, val in custom_dict.items():
-        current_val = val
-
-        if isinstance(val, dict):
-            current_val = _flatten_custom_dict_value(val)
-
+        known = init.get(k)
+        kind = _custom_field_kind(val if known in (None, []) else known)
         if isinstance(val, list):
-            current_val = [_flatten_custom_dict_value(v) if isinstance(v, dict) else v for v in val]
-
-        ret[k] = current_val
+            ret[k] = [_flatten_custom_value(v, kind) for v in val]
+        else:
+            ret[k] = _flatten_custom_value(val, kind)
     return ret
 
 
@@ -833,7 +877,7 @@ class Record:
         for i in fields_to_serialize:
             current_val = getattr(self, i, None) if not init else init_vals.get(i)
             if i == "custom_fields":
-                ret[i] = flatten_custom(current_val)
+                ret[i] = flatten_custom(current_val, self._init_cache.get("custom_fields"))
             else:
                 if isinstance(current_val, Record):
                     current_val = getattr(current_val, "serialize")(nested=True)
@@ -845,11 +889,8 @@ class Record:
                             v = v.serialize()
                         elif isinstance(v, Record):
                             # FK-style list items (e.g. tagged_vlans) collapse to
-                            # their id. NetBox 4.5+ also returns nested mapping
-                            # objects without an id of their own (e.g.
-                            # FrontPort.rear_ports items); preserve those as dicts
-                            # so the API round-trips correctly.
-                            v = v.id if hasattr(v, "id") else v.serialize(init=init)
+                            # their id; id-less mapping objects stay dicts.
+                            v = _record_ref(v, init=init)
                         serialized_list.append(v)
                     current_val = serialized_list
                     if i in LIST_AS_SET and (
@@ -896,16 +937,17 @@ class Record:
         return set([i[0] for i in set(current.items()) ^ set(init.items())])
 
     def _changed_custom_fields(self):
-        """Return the custom fields whose raw value differs from the last sync.
+        """Return the changed custom fields, flattened for sending.
 
         NetBox merges PATCHed custom fields, so unchanged ones are left out.
         Sending them back would round-trip read-only shapes such as the
         {value, label} objects NetBox 4.7 returns for selection fields (#806).
+        Values are compared flattened, so assigning a Record for the object
+        a field already holds is not a change.
         """
-        current = getattr(self, "custom_fields", None) or {}
         init = self._init_cache.get("custom_fields")
-        if not isinstance(init, dict):
-            init = {}
+        current = flatten_custom(getattr(self, "custom_fields", None) or {}, init)
+        init = flatten_custom(init, init) if isinstance(init, dict) else {}
         return {k: v for k, v in current.items() if k not in init or init[k] != v}
 
     def updates(self):
@@ -932,7 +974,7 @@ class Record:
                 serialized = self.serialize()
                 ret = {i: serialized[i] for i in diff}
                 if "custom_fields" in ret:
-                    ret["custom_fields"] = flatten_custom(self._changed_custom_fields())
+                    ret["custom_fields"] = self._changed_custom_fields()
                 return ret
         return {}
 

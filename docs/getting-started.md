@@ -230,6 +230,23 @@ device.update({
 })
 ```
 
+### Custom Fields
+
+Custom field values are kept as plain Python values in `record.custom_fields`, exactly as NetBox returns them. Object and multi-object custom fields hold the nested object dicts; fetch the full object yourself when you need more than the nested data:
+
+```python
+device = nb.dcim.devices.get(1)
+asn = nb.ipam.asns.get(device.custom_fields['asn']['id'])
+```
+
+When saving, an object custom field can be set to an id, a record, or a list of either. Only the custom fields that changed are sent. Dict values are reduced to an id only for fields NetBox returned as objects, so JSON custom fields are sent unchanged whatever keys they hold. If a field was empty, pynetbox can't tell an object field from a JSON field, so a nested object dict (with `id`, `url` and `display`) assigned to it is sent as its id, and a `{value, label}` selection value as its value. Set an object field to an id or a record to be explicit:
+
+```python
+device.custom_fields['asn'] = nb.ipam.asns.get(asn=65510)
+device.custom_fields['config'] = {'id': 7, 'role': 'primary'}  # JSON field
+device.save()
+```
+
 ### Bulk Updates
 
 To update multiple records in a single request, call `.update()` on the endpoint with a list of records or dicts. Each dict must include an `id`:
