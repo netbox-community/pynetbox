@@ -63,13 +63,13 @@ class FlattenCustomTest(unittest.TestCase):
             "object": {"id": 1, "url": "http://localhost:8000/api/dcim/sites/1/", "display": "s1"},
             "select": {"value": "a", "label": "A"},
             "json": {"id": 7, "role": "a"},
-            "unset": None,
+            "text": "foo",
         }
         current = {
             "object": {"id": 3, "display": "dc1"},
             "select": {"value": "b", "label": "B"},
             "json": {"id": 7, "url": "https://wiki/", "display": "x"},
-            "unset": {"value": 2, "label": "b"},
+            "text": {"value": 2, "label": "b"},
         }
         self.assertEqual(
             flatten_custom(copy.deepcopy(current), init),
@@ -77,7 +77,30 @@ class FlattenCustomTest(unittest.TestCase):
                 "object": 3,
                 "select": "b",
                 "json": {"id": 7, "url": "https://wiki/", "display": "x"},
-                "unset": {"value": 2, "label": "b"},
+                "text": {"value": 2, "label": "b"},
+            },
+        )
+
+    def test_flatten_custom_infers_empty_fields_from_value(self):
+        """A field NetBox returned empty has no type to go on, so a nested
+        object or selection value copied into it is still flattened."""
+        site = {"id": 3, "url": "http://localhost:8000/api/dcim/sites/3/", "display": "s3"}
+        init = {"object": None, "multiobject": [], "select": None, "json": None}
+        current = {
+            "object": site,
+            "multiobject": [site],
+            "select": {"value": "b", "label": "B"},
+            "json": {"id": 7, "role": "a"},
+            "missing": site,
+        }
+        self.assertEqual(
+            flatten_custom(copy.deepcopy(current), init),
+            {
+                "object": 3,
+                "multiobject": [3],
+                "select": "b",
+                "json": {"id": 7, "role": "a"},
+                "missing": 3,
             },
         )
 
@@ -1159,6 +1182,33 @@ class RecordTestCase(unittest.TestCase):
         )
         test_obj.custom_fields["asn"] = Record({"id": 1}, None, None)
         self.assertEqual(test_obj.updates(), {})
+
+    def test_updates_copies_object_into_empty_custom_field(self):
+        """Copying another record's object custom field into an empty one
+        sends the id, as it did before #831."""
+        asn = {
+            "id": 1,
+            "url": "http://localhost:8000/api/ipam/asns/1/",
+            "display": "AS65510",
+            "asn": 65510,
+        }
+        test_obj = Record({"id": 123, "custom_fields": {"asn": None}}, None, None)
+        test_obj.custom_fields["asn"] = dict(asn)
+        self.assertEqual(test_obj.updates(), {"custom_fields": {"asn": 1}})
+
+    def test_updates_custom_fields_without_init_baseline(self):
+        """A record fetched without custom_fields flattens what it sends the
+        same way serialize() does."""
+        test_obj = Record({"id": 123}, None, None)
+        test_obj.custom_fields = {
+            "asn": {
+                "id": 1,
+                "url": "http://localhost:8000/api/ipam/asns/1/",
+                "display": "AS65510",
+            }
+        }
+        self.assertEqual(test_obj.serialize()["custom_fields"], {"asn": 1})
+        self.assertEqual(test_obj.updates(), {"custom_fields": {"asn": 1}})
 
     def test_updates_json_custom_field_shaped_like_an_object(self):
         """Issue #831: a JSON custom field set to {"id": N} stays a dict."""

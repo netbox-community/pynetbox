@@ -139,14 +139,17 @@ def flatten_custom(custom_dict, init=None):
     value in ``init`` (the custom fields as NetBox returned them; defaults to
     ``custom_dict`` itself) shows them to be object or 4.7+ selection fields:
     object references become their id, selection values their value.
-    Everything else, JSON custom field data included, is sent unchanged.
+    A field NetBox returned empty (null, [] or missing) gives no type, so it
+    is inferred from the new value instead. Everything else, JSON custom
+    field data included, is sent unchanged.
     """
     if not isinstance(init, dict):
         init = custom_dict
     ret = {}
 
     for k, val in custom_dict.items():
-        kind = _custom_field_kind(init.get(k))
+        known = init.get(k)
+        kind = _custom_field_kind(val if known in (None, []) else known)
         if isinstance(val, list):
             ret[k] = [_flatten_custom_value(v, kind) for v in val]
         else:
@@ -943,10 +946,8 @@ class Record:
         a field already holds is not a change.
         """
         init = self._init_cache.get("custom_fields")
-        if not isinstance(init, dict):
-            init = {}
         current = flatten_custom(getattr(self, "custom_fields", None) or {}, init)
-        init = flatten_custom(init, init)
+        init = flatten_custom(init, init) if isinstance(init, dict) else {}
         return {k: v for k, v in current.items() if k not in init or init[k] != v}
 
     def updates(self):
