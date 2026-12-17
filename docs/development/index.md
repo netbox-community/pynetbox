@@ -1,6 +1,6 @@
 # Development
 
-Thanks for your interest in contributing to pynetbox! This page covers the project's branch layout, how to propose changes, and where to get help.
+Thanks for your interest in contributing to pynetbox! This page covers the project's branch layout, how to propose changes, and where to get help. Before opening an issue or pull request, read the [contributing guide](contributing.md).
 
 ## The Code
 
@@ -22,7 +22,9 @@ The source tree is organized into the following directories:
 
 All substantial changes are tracked via GitHub issues. Feature requests, bug reports, and other proposals must be filed as issues and approved by a maintainer before work begins. This keeps the design rationale for each change discoverable in one place.
 
-To file a new feature request or bug report, select the appropriate issue template. Once your issue has been triaged and accepted, you're welcome to submit a pull request implementing the change.
+To file a new feature request or bug report, select the appropriate issue template. Once your issue has been triaged, accepted, and assigned to you, you're welcome to submit a pull request implementing the change. See the [contributing guide](contributing.md) for the full workflow and pull request conventions.
+
+pynetbox follows the [NetBox contributing guide](https://github.com/netbox-community/netbox/blob/main/CONTRIBUTING.md) and its [AI policy](https://github.com/netbox-community/netbox/blob/main/AI_POLICY.md). Using AI tools is fine, but you're responsible for everything you submit, and issues and comments should be written in your own words.
 
 !!! note
     Please avoid starting work on a proposal before it has been accepted. Not every proposal will be approved, and we'd hate for your time to be wasted on a change that isn't merged.

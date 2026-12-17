@@ -136,3 +136,9 @@ Before opening a pull request, run the lint gate the same way CI does:
 ```bash
 pre-commit run --all-files
 ```
+
+## Contributing
+
+Contributions are welcome! Please read the [contributing guide](CONTRIBUTING.md) before opening an issue or pull request. pynetbox follows an issue-first workflow: pull requests are only accepted for issues that have been accepted and assigned to you. The guide also covers commit and PR conventions and our expectations for [using AI tools](CONTRIBUTING.md#using-ai-tools), which follow the [NetBox contributing guide](https://github.com/netbox-community/netbox/blob/main/CONTRIBUTING.md) and [AI policy](https://github.com/netbox-community/netbox/blob/main/AI_POLICY.md).
+
+To report a security vulnerability, see [SECURITY.md](SECURITY.md).

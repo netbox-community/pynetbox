@@ -86,14 +86,7 @@ pytest --cov=pynetbox tests/
 
 ## Submitting Pull Requests
 
-Once your changes are complete and all tests pass, commit them and push to your fork. Use descriptive commit messages that explain the *why* rather than the *what*. Prefix the subject line with `Fixes #NNN:` or `Closes #NNN:` referencing the relevant issue so that GitHub automatically closes it when the commit merges:
-
-```bash
-git commit -m "Closes #1234: Add IPv5 support"
-git push origin
-```
-
-Open a pull request against the pynetbox repository describing what changed and why. A maintainer will review the PR and either merge it or request changes. You can address review feedback by pushing additional commits to your branch — the pull request updates automatically.
+Once your changes are complete and all tests pass, push them to your fork and open a pull request against `main`. Read the [contributing guide](contributing.md) first: it covers the issue-first workflow, branch naming, commit message and PR title format, PR descriptions, and the [use of AI tools](contributing.md#using-ai-tools).
 
 !!! warning
-    Pull requests are only accepted for **approved** issues. If the issue you're working on hasn't been triaged and approved by a maintainer yet, please hold off — there's no guarantee it will be accepted. (The one exception is trivial documentation fixes and similar non-critical changes.)
+    Pull requests are only accepted for issues that have been **accepted and assigned to you**. If the issue you're working on hasn't been triaged and assigned by a maintainer yet, please hold off — there's no guarantee it will be accepted. (The one exception is trivial documentation fixes.)
