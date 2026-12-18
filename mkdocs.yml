@@ -37,6 +37,9 @@ markdown_extensions:
     - pymdownx.emoji:
         emoji_index: !!python/name:material.extensions.emoji.twemoji
         emoji_generator: !!python/name:material.extensions.emoji.to_svg
+    - pymdownx.snippets:
+        base_path: ['.']
+        check_paths: true
     - pymdownx.superfences:
         custom_fences:
           - name: mermaid
@@ -66,6 +69,7 @@ nav:
     - Custom Objects: custom-objects.md
   - Development:
     - Development Guide: development/index.md
+    - Contributing: development/contributing.md
     - Getting Started: development/getting-started.md
     - Release Checklist: development/release-checklist.md
   - Release Notes: release-notes.md

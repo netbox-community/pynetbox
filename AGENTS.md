@@ -73,6 +73,7 @@ Defer all version pins to `pyproject.toml`: runtime constraints in `[project].de
 │   └── docs.yml                 — Build with Zensical on PRs, deploy to Pages on push to main.
 ├── AGENTS.md                    — This file.
 ├── CLAUDE.md                    — Shim that pulls in this file.
+├── CONTRIBUTING.md              — Contribution workflow, PR/commit conventions, AI tool policy.
 ├── CHANGELOG.md                 — Release history.
 ├── mkdocs.yml                   — Docs site config (consumed by Zensical).
 └── pyproject.toml               — Package metadata, dependencies, `dev` extra, ruff config.
@@ -238,7 +239,8 @@ Serialization for PATCH/PUT/POST is handled in `Record.serialize()` (`pynetbox/c
 - **`CONTENT_TYPE_MAPPER` for polymorphic resolution.** When a nested object's type is determined at runtime (e.g. a cable termination), `mapper.py` maps the NetBox content-type string to the correct `Record` subclass.
 - **Underscores to dashes in URL slugs.** `Endpoint.__init__` converts `ip_addresses` → `ip-addresses` automatically; do not hardcode slugs elsewhere.
 - **Threading is opt-in.** The default `Api()` is single-threaded. Threading is enabled per-instance with `threading=True`; thread safety is the caller's responsibility beyond that.
-- **Commit messages** should be prefixed with `Fixes #NNN:` or `Closes #NNN:` referencing the GitHub issue.
+- **Commit messages and PR titles** use `Fixes #NNN: <summary>` for bugs and `Closes #NNN: <summary>` for everything else, imperative mood, about 50 characters, no trailing period. PRs are squash-merged, so the PR title becomes the commit subject. Full rules are in `CONTRIBUTING.md`.
+- **Contribution workflow**: follow `CONTRIBUTING.md` (issue-first, PRs only for accepted issues assigned to the author, no version bumps or changelog edits in PRs). AI-assisted work must follow the [NetBox AI policy](https://github.com/netbox-community/netbox/blob/main/AI_POLICY.md): output must be reviewed and understood by the human submitting it, and issues and comments are written by people, not agents.
 - **Linting**: `ruff check pynetbox/ tests/` must pass before committing.
 
 ## Troubleshooting
