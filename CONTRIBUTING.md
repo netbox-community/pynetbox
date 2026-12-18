@@ -93,10 +93,10 @@ assigned. Trivial documentation fixes are the only exception.
 
 - **Report bugs.** See [Reporting bugs](#reporting-bugs).
 - **Implement features.** See [Requesting features](#requesting-features).
-  For issues tagged `help wanted`, comment to volunteer; a maintainer must
-  assign the issue before work begins.
-- **Fix bugs.** Look for issues tagged `type: bug` and `help wanted` (same
-  assignment note as above).
+  For issues tagged `status: needs owner`, comment to volunteer; a
+  maintainer must assign the issue before work begins.
+- **Fix bugs.** Look for issues tagged `type: bug` and
+  `status: needs owner` (same assignment note as above).
 - **Write documentation.** Improve the docs site, README, docstrings, or
   examples.
 - **Help others.** Answer questions in
